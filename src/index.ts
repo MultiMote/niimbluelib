@@ -1,7 +1,7 @@
 /**
  * [Live example](/example)
  *
- * @includeExample example/main.js
+ * @includeExample example/web/main.js
  *
  * @module API
  */

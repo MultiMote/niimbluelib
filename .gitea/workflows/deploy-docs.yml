@@ -41,14 +41,14 @@ jobs:
 
       - name: Install example dependencies
         run: npm ci
-        working-directory: example
+        working-directory: example/web
 
       - name: Build example
         run: npm run build-rel
-        working-directory: example
+        working-directory: example/web
 
       - name: Copy example
-        run: cp -r example/dist docs/html/example
+        run: cp -r example/web/dist docs/html/example
 
       - name: Setup SSH
         run: |
