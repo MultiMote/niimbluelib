@@ -36,7 +36,7 @@ const client = new niimbluelib.NiimbotBluetoothClient();
 
 ### Usage example
 
-See [example/main.js](example/main.js)
+See [example/web/main.js](example/web/main.js)
 
 Live: https://libdocs.niim.blue/example
 
