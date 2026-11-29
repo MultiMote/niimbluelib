@@ -30,7 +30,7 @@ fetch("https://oss-print.niimbot.com/public_resources/static_resources/devices.j
 
     console.log("/* AUTO-GENERATED FILE. DO NOT EDIT! */");
     console.log("/* use 'npm run gen-printer-models' to generate */\n");
-    console.log('import { PrintDirection } from "./image_encoder";');
+    console.log('import { PrintDirection } from "./utils/image_encoder";');
     console.log('import { LabelType as LT } from "./packets";\n');
 
     console.log("/** @category Printer model library */");
@@ -50,7 +50,6 @@ export interface PrinterModelMeta {
   id: [number, ...number[]];
   dpi: number;
   printDirection: PrintDirection;
-  printheadPixels: number;
   paperTypes: number[];
   densityMin: number;
   densityMax: number;
@@ -75,7 +74,6 @@ export interface PrinterModelMeta {
       console.log(`    id: [${item.codes.join(', ')}],`);
       console.log(`    dpi: ${item.paccuracyName},`);
       console.log(`    printDirection: "${dir}",`);
-      console.log(`    printheadPixels: ${Math.ceil(item.widthSetEnd * ppmm)},`);
       console.log(`    paperTypes: [${paperTypes}],`);
       console.log(`    densityMin: ${item.solubilitySetStart},`);
       console.log(`    densityMax: ${item.solubilitySetEnd},`);
