@@ -83,7 +83,6 @@ export interface RfidInfo {
   consumablesType: LabelType;
   /** Actual label count of the roll */
   capacity?: number;
-  classCode?: number;
 }
 
 /**
@@ -139,13 +138,10 @@ export interface SoundSettings {
 export interface PrinterStatusData {
   supportColor: boolean;
   protocolVersion: number;
-  /** data[11] */
   versionMajor?: number;
-  /** data[12] */
   versionMinor?: number;
-  /** data[2..3] */
   cacheRows?: number;
-  /** data[4..5], rows per data block (B1 Pro: 150, matches the number of 0xD3 packets sent during print) */
+  /** Rows per data block (B1 Pro: 150, matches the number of 0xD3 packets sent during print) */
   blockRows?: number;
 }
 

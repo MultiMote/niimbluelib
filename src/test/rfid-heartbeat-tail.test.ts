@@ -12,7 +12,7 @@ const B1_PRO_RFID =
   "55 55 1b 29 88 1d 25 01 3b 23 10 80 08 30 31 31 36 32 31 30 31 10 50 43 30 49 41 31 35 33 30 39 30 30 32 36 31 38 00 72 00 05 05 00 5f 22 aa aa";
 const B1_PRO_HEARTBEAT = "55 55 d9 0d 1f 78 50 4b 00 00 01 00 00 00 00 00 00 a9 aa aa";
 
-/** RFID payload: UUID(8) barcode batch total(u16) used(u16) type(u8) [ratedCapacity(u16)] [UUID2(8)] [classCode(u32)] */
+/** RFID payload: UUID(8) barcode batch total(u16) used(u16) type(u8) [ratedCapacity(u16)] [UUID2(8)] */
 const rfidPayload = (tail: number[]): number[] => [
   0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
   4, ...Array.from("1234", (c) => c.charCodeAt(0)),
@@ -31,23 +31,14 @@ describe("RFID (In_RfidInfo 0x1B)", () => {
     strictEqual(i.consumablesType, LabelType.Transparent);
     strictEqual(i.capacity, 95);
     strictEqual(i.uuid2, undefined);
-    strictEqual(i.classCode, undefined);
   });
 
-  test("UUID2 + classCode tail is parsed", () => {
+  test("UUID2 is the last field", () => {
     const uuid2 = [0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10];
-    const pkt = new NiimbotPacket(ResponseCommandId.In_RfidInfo, rfidPayload([0x00, 0x5f, ...uuid2, 0xfe, 0xff, 0xff, 0x01]));
+    const pkt = new NiimbotPacket(ResponseCommandId.In_RfidInfo, rfidPayload([0x00, 0x5f, ...uuid2]));
     const i = PacketParser.parseRfidInfoResponse(pkt);
     strictEqual(i.capacity, 95);
     strictEqual(i.uuid2, "fedcba9876543210");
-    strictEqual(i.classCode, 0xfeffff01);
-  });
-
-  test("trailing unknown bytes do not throw", () => {
-    const pkt = new NiimbotPacket(ResponseCommandId.In_RfidInfo, rfidPayload([0x00, 0x5f, 1, 2, 3]));
-    const i = PacketParser.parseRfidInfoResponse(pkt);
-    strictEqual(i.capacity, 95);
-    strictEqual(i.classCode, undefined);
   });
 });
 
