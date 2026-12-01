@@ -139,7 +139,6 @@ const main = async () => {
 
   try {
     await print(client);
-    await Utils.sleep(500); // fixme: wait for async rfid request finishes
   } finally {
     await client.disconnect();
   }

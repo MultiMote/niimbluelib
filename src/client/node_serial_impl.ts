@@ -101,7 +101,8 @@ export class NiimbotNodeSerialClient extends NiimbotAbstractClient {
 
   public async disconnect() {
     this.stopHeartbeat();
-
+    await this.waitPacketExchangesFinish();
+    
     if (this.device) {
       return new Promise<void>((resolve, reject) => {
         this.device!.close((e) => {

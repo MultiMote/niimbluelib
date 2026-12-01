@@ -163,7 +163,7 @@ export class NiimbotNodeBleClient extends NiimbotAbstractClient {
 
   public async disconnect() {
     this.stopHeartbeat();
-
+    await this.waitPacketExchangesFinish();
     if (this.device !== undefined) {
       await this.device.disconnectAsync();
     }
