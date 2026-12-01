@@ -23,7 +23,7 @@ import {
 } from "../events";
 import { findPrintTask, PrintTaskName } from "../print_tasks";
 import { Utils, Validators } from "../utils";
-import { CombinedRfidInfo, HeartbeatData, PrinterInfo, PrintError } from "../packets/dto";
+import { CombinedRfidInfo, ConnectionClosedError, HeartbeatData, PrinterInfo, PrintError } from "../packets/dto";
 
 /**
  * Represents the connection result information.
@@ -79,6 +79,13 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
   private pendingPackets: NiimbotPacket[] = [];
   private static readonly pendingPacketsCapacity = 32;
 
+  /**
+   * Currently active {@link waitForPacket} listeners. They are interrupted with
+   * {@link ConnectionClosedError} when the connection is closed
+   * (via {@link disconnect} or unexpected transport loss).
+   */
+  private packetWaitListeners: Array<(error: ConnectionClosedError) => void> = [];
+
   /** @see https://github.com/MultiMote/niimblue/issues/5 */
   protected packetIntervalMs: number = NIIMBOT_CLIENT_DEFAULTS.packetIntervalMs;
 
@@ -96,6 +103,7 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
       this.stopHeartbeat();
       this.packetBuf = new Uint8Array();
       this.pendingPackets = [];
+      this.interruptPacketWaitListeners();
       this.printerInfo = createPrinterInfo();
       this.rfidInfo = {};
       this.heartbeatData = {};
@@ -166,11 +174,23 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
   }
 
   /**
+   * Interrupt all active packet waits with {@link ConnectionClosedError}.
+   * Called when the connection is closed (by {@link disconnect} or transport loss).
+   */
+  private interruptPacketWaitListeners() {
+    const listeners = this.packetWaitListeners;
+    this.packetWaitListeners = [];
+
+    listeners.forEach((listener) => listener(new ConnectionClosedError()));
+  }
+
+  /**
    * Send packet and wait for response for {@link timeoutMs} milliseconds.
    *
    * If {@link NiimbotPacket.validResponseIds() validResponseIds} is defined, it will wait for packet with this command id.
    *
    * @throws {@link PrintError} when {@link ResponseCommandId.In_PrintError} or {@link ResponseCommandId.In_NotSupported} received.
+   * @throws {@link ConnectionClosedError} when the connection is closed while waiting for the response (e.g. disconnect called).
    *
    * @returns {NiimbotPacket} Packet object.
    */
@@ -189,6 +209,7 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
    * If {@link ids} is set, it will wait for packet with this command ids.
    *
    * @throws {@link PrintError} when {@link ResponseCommandId.In_PrintError} or {@link ResponseCommandId.In_NotSupported} received and {@link catchErrorPackets} is true.
+   * @throws {@link ConnectionClosedError} when the connection is closed while waiting for the packet.
    *
    * @returns {NiimbotPacket} Packet object.
    */
@@ -231,25 +252,36 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
 
     return new Promise((resolve, reject) => {
       let timeout: NodeJS.Timeout | undefined = undefined;
+      let closeListener: ((error: ConnectionClosedError) => void) | undefined = undefined;
+
+      const finish = (handler: () => void) => {
+        clearTimeout(timeout);
+        this.off("packetreceived", listener);
+        this.packetWaitListeners = this.packetWaitListeners.filter((l) => l !== closeListener);
+        handler();
+      };
 
       const listener = (evt: PacketReceivedEvent) => {
         if (!matches(evt.packet)) {
           return;
         }
 
-        clearTimeout(timeout);
-        this.off("packetreceived", listener);
-        this.removePendingPacket(evt.packet);
-
-        accept(evt.packet, resolve, reject);
+        finish(() => {
+          this.removePendingPacket(evt.packet);
+          accept(evt.packet, resolve, reject);
+        });
       };
 
       timeout = setTimeout(() => {
-        this.off("packetreceived", listener);
-        reject(new Error(`Timeout waiting response (waited for ${Utils.bufToHex(ids, ", ")})`));
+        finish(() => reject(new Error(`Timeout waiting response (waited for ${Utils.bufToHex(ids, ", ")})`)));
       }, timeoutMs ?? 1000);
 
+      closeListener = (error: ConnectionClosedError) => {
+        finish(() => reject(error));
+      };
+
       this.on("packetreceived", listener);
+      this.packetWaitListeners.push(closeListener);
     });
   }
 
@@ -427,6 +459,11 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
       this.heartbeatData = data;
       return data;
     } catch (e) {
+      if (e instanceof ConnectionClosedError) {
+        // The connection was closed on purpose, this is not a heartbeat failure
+        return undefined;
+      }
+
       console.error(e);
       this.heartbeatFails++;
       this.emit("heartbeatfailed", new HeartbeatFailedEvent(this.heartbeatFails));
@@ -528,6 +565,18 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
   public stopHeartbeat(): void {
     clearInterval(this.heartbeatTimer);
     this.heartbeatTimer = undefined;
+  }
+
+  /**
+   * Wait for all running packet exchanges ({@link sendPacketWaitResponse}) to finish,
+   * so the transport can be closed safely. Waits at most {@link timeoutMs} milliseconds.
+   */
+  protected async waitPacketExchangesFinish(timeoutMs: number = 1000): Promise<void> {
+    const start = Date.now();
+
+    while (this.mutex.isLocked() && Date.now() - start < timeoutMs) {
+      await Utils.sleep(1);
+    }
   }
 
   /**

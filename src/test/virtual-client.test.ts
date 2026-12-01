@@ -2,6 +2,7 @@
 import { test, describe, before, after } from "node:test";
 import { match, strictEqual, rejects, ifError, deepStrictEqual } from "node:assert";
 import { NiimbotVirtualClient, ResolutionClass, PrinterInfo, HeartbeatData } from "..";
+import { ConnectionClosedError } from "../packets";
 import * as dumps from "./dumps";
 import { CombinedRfidInfo } from "../packets";
 
@@ -19,7 +20,44 @@ describe("Virtual bad client", () => {
   });
 
   test("Failed connection with no connect packet", async () => {
-    await rejects(() => client.connect());
+    await rejects(() => client.connect(), /Unable to perform initial negotiate/);
+  });
+});
+
+describe("Virtual client disconnect during wait", () => {
+  /** Client which closes the transport without waiting for in-flight exchanges. */
+  class NoDrainClient extends NiimbotVirtualClient {
+    protected override async waitPacketExchangesFinish(): Promise<void> {
+      // simulate expired drain window
+    }
+  }
+
+  test("pending sendPacketWaitResponse rejects with ConnectionClosedError on disconnect", async () => {
+    const client = new NoDrainClient();
+    client.loadHexDump(dumps.B1_V5_22);
+    await client.connect();
+
+    // Start an exchange but do not await it: disconnect() must interrupt
+    // the pending wait with ConnectionClosedError instead of a timeout error.
+    const exchange = client.protocol.heartbeat();
+    exchange.catch(() => {}); // avoid unhandled rejection before asserts
+    await client.disconnect();
+
+    await rejects(() => exchange, ConnectionClosedError);
+  });
+
+  test("disconnect waits for in-flight exchange to finish", async () => {
+    const client = newClient();
+    client.loadHexDump(dumps.B1_V5_22);
+    await client.connect();
+
+    const exchange = client.protocol.heartbeat();
+    await client.disconnect();
+
+    // Disconnect waits for the in-flight exchange to finish before closing,
+    // so the caller still receives a valid response (not ConnectionClosedError).
+    const data = await exchange;
+    strictEqual(data.batteryPercents, 100);
   });
 });
 
