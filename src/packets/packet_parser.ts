@@ -144,10 +144,21 @@ export class PacketParser {
       supportColor: false,
     };
 
-    if (packet.dataLength >= 13) {
-      result.supportColor = packet.data[10] > 0;
+    const r = new SequentialDataReader(packet.data);
 
-      const n = packet.data[11] * 100 + packet.data[12];
+    if (r.canRead(6)) {
+      r.skip(2);
+      result.cacheRows = r.readU16();
+      result.blockRows = r.readU16();
+    }
+
+    if (r.canRead(7)) {
+      r.skip(4);
+      result.supportColor = r.readU8() > 0;
+      result.versionMajor = r.readU8();
+      result.versionMinor = r.readU8();
+
+      const n = result.versionMajor * 100 + result.versionMinor;
 
       if (n >= 204 && n < 300) {
         result.protocolVersion = 3;
@@ -293,11 +304,11 @@ export class PacketParser {
     info.ribbonInserted = r.readU8() === 0;
 
     if (r.canRead(2)) {
-      info.wifiRssi = r.readU16();
+      info.wifiRssi = r.readI16();
     }
 
     if (r.canRead(2)) {
-      r.skip(1);
+      info.firmwareUpgradeStatus = r.readU8();
       info.lightingErrorCode = r.readU8();
     }
 
@@ -305,7 +316,24 @@ export class PacketParser {
       info.voltageState = r.readU8();
     }
 
-    r.end();
+    if (r.canRead(1)) {
+      info.cutterStatus = r.readU8();
+    }
+
+    if (r.canRead(1)) {
+      info.wifiUpgradeStatus = r.readU8();
+    }
+
+    if (r.canRead(1)) {
+      info.bluetoothUpgradeStatus = r.readU8();
+    }
+
+    if (r.canRead(2)) {
+      r.skip(1);
+      info.faultEventFrames = r.readU8();
+    }
+
+    // Do not fail on longer responses
 
     if (info.batteryPercents <= 4) {
       info.batteryPercents *= 25;
