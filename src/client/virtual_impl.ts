@@ -129,6 +129,7 @@ export class NiimbotVirtualClient extends NiimbotAbstractClient {
 
   public async disconnect() {
     this.stopHeartbeat();
+    await this.waitPacketExchangesFinish();
 
     if (this.connected) {
       this.connected = false;

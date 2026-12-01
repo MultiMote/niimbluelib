@@ -91,6 +91,7 @@ export class NiimbotSerialClient extends NiimbotAbstractClient {
 
   public async disconnect() {
     this.stopHeartbeat();
+    await this.waitPacketExchangesFinish();
 
     if (this.writer !== undefined) {
       this.writer.releaseLock();

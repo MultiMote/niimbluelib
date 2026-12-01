@@ -15,7 +15,7 @@ Extend `NiimbotAbstractClient` and implement four members:
 | Member | Description |
 | --- | --- |
 | `connect()` | Open the transport channel, then call `negotiateAndGetPrinterInfo()` and emit `connect`. |
-| `disconnect()` | Close the channel (stop the heartbeat first) and emit `disconnect`. |
+| `disconnect()` | Stop the heartbeat, wait for in-flight packet exchanges with `waitPacketExchangesFinish()`, close the channel and emit `disconnect`. |
 | `isConnected()` | Return `true` when the channel is usable. |
 | `sendRaw(data, force?)` | Write bytes to the printer. |
 
@@ -143,6 +143,7 @@ export class NiimbotCapacitorBleClient extends NiimbotAbstractClient {
 
   public async disconnect() {
     this.stopHeartbeat();
+    await this.waitPacketExchangesFinish();
 
     if (this.deviceId !== undefined) {
       await BleClient.stopNotifications(this.deviceId, this.serviceUUID!, this.characteristicUUID!);

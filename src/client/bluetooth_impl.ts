@@ -168,9 +168,9 @@ export class NiimbotBluetoothClient extends NiimbotAbstractClient {
     return this.gattServer !== undefined && this.channel !== undefined;
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
   public async disconnect() {
     this.stopHeartbeat();
+    await this.waitPacketExchangesFinish();
     this.gattServer?.disconnect();
     this.gattServer = undefined;
     this.channel = undefined;

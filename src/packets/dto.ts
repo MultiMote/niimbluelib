@@ -10,6 +10,16 @@ import {
 /**
  * @category Packets
  */
+export class ConnectionClosedError extends Error {
+  constructor(message: string = "Connection is closed") {
+    super(message);
+    this.name = "ConnectionClosedError";
+  }
+}
+
+/**
+ * @category Packets
+ */
 export class PrintError extends Error {
   public readonly reasonId: number;
 
