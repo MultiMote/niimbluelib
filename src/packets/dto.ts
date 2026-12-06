@@ -85,9 +85,13 @@ export interface RfidInfo {
   uuid2?: string;
   barCode: string;
   serialNumber: string;
+  /**
+   * Usage limit rather than the label count: e.g. a 95-label B1 Pro roll reports 114 here and 95 in {@link capacity}.
+   */
   allPaper: number;
   usedPaper: number;
   consumablesType: LabelType;
+  /** Actual label count of the roll */
   capacity?: number;
 }
 
@@ -109,6 +113,11 @@ export interface HeartbeatData {
   wifiRssi?: number;
   lightingErrorCode?: number;
   voltageState?: number;
+  firmwareUpgradeStatus?: number;
+  cutterStatus?: number;
+  wifiUpgradeStatus?: number;
+  bluetoothUpgradeStatus?: number;
+  faultEventFrames?: number;
 }
 
 /**
@@ -139,6 +148,11 @@ export interface SoundSettings {
 export interface PrinterStatusData {
   supportColor: boolean;
   protocolVersion: number;
+  versionMajor?: number;
+  versionMinor?: number;
+  cacheRows?: number;
+  /** Rows per data block (B1 Pro: 150, matches the number of 0xD3 packets sent during print) */
+  blockRows?: number;
 }
 
 /**
