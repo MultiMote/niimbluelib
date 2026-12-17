@@ -10,7 +10,6 @@ import {
   commandsMap,
   NiimbotCrc32Packet,
   NiimbotPacket16,
-  PrinterConfig2Type,
   PrinterConfig2Action,
   PageColorType,
   BitmapColorMode,
@@ -607,7 +606,6 @@ export class PacketGenerator {
 
   public static setPrinterTime(date: Date = new Date()): NiimbotPacket {
     return this.mapped(TX.PrinterConfig2, [
-      PrinterConfig2Type.Time,
       PrinterConfig2Action.SetValue,
       ...Utils.u16ToBytes(date.getFullYear()),
       date.getMonth() + 1,

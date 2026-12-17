@@ -20,15 +20,7 @@ export enum PrinterInfoType {
 }
 
 /**
- * Sent with {@link RequestCommandId.PrinterConfig2}
- * @category Packets
- **/
-export enum PrinterConfig2Type {
-  Time = 8,
-}
-
-/**
- * Sent with {@link RequestCommandId.PrinterConfig2}
+ * First payload byte of {@link RequestCommandId.PrinterConfig2}
  * @category Packets
  **/
 export enum PrinterConfig2Action {
