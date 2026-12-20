@@ -173,6 +173,11 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
     }
   }
 
+  /** Drop buffered packets matching predicate. */
+  private discardPendingPackets(predicate: (packet: NiimbotPacket) => boolean) {
+    this.pendingPackets = this.pendingPackets.filter((packet) => !predicate(packet));
+  }
+
   /**
    * Interrupt all active packet waits with {@link ConnectionClosedError}.
    * Called when the connection is closed (by {@link disconnect} or transport loss).
@@ -196,10 +201,29 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
    */
   public async sendPacketWaitResponse(packet: NiimbotPacket, timeoutMs: number = 1000): Promise<NiimbotPacket> {
     return this.mutex.runExclusive(async () => {
-      const waitPromise = packet.oneWay ? undefined : this.waitForPacket(packet.validResponseIds, true, timeoutMs);
-      waitPromise?.catch(() => {}); // avoid unhandled rejection if sendPacket fails
+      if (packet.oneWay) {
+        await this.sendPacket(packet, true);
+        return new NiimbotPacket(ResponseCommandId.In_Invalid, []);
+      }
+
+      const responseIds = packet.validResponseIds;
+
+      // Buffered replies belong to earlier requests; drop stale matches.
+      this.discardPendingPackets((p) => {
+        const cmd = p.command as ResponseCommandId;
+        return (
+          responseIds.length === 0 ||
+          responseIds.includes(cmd) ||
+          cmd === ResponseCommandId.In_PrintError ||
+          cmd === ResponseCommandId.In_NotSupported
+        );
+      });
+
+      // Listen before sending; only replies received from now on belong to this request.
+      const waitPromise = this.waitForPacketInternal(responseIds, true, timeoutMs, false);
+      waitPromise.catch(() => {}); // avoid unhandled rejection if sendPacket fails
       await this.sendPacket(packet, true);
-      return (await waitPromise) ?? new NiimbotPacket(ResponseCommandId.In_Invalid, []);
+      return await waitPromise;
     });
   }
 
@@ -217,6 +241,15 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
     ids: ResponseCommandId[] = [],
     catchErrorPackets: boolean = true,
     timeoutMs: number = 1000,
+  ): Promise<NiimbotPacket> {
+    return await this.waitForPacketInternal(ids, catchErrorPackets, timeoutMs, true);
+  }
+
+  private waitForPacketInternal(
+    ids: ResponseCommandId[],
+    catchErrorPackets: boolean,
+    timeoutMs: number,
+    allowPending: boolean,
   ): Promise<NiimbotPacket> {
     const errorIds = new Set([ResponseCommandId.In_PrintError, ResponseCommandId.In_NotSupported]);
 
@@ -240,9 +273,8 @@ export abstract class NiimbotAbstractClient extends EventEmitter<ClientEventMap>
       return ids.length === 0 || ids.includes(cmd) || (catchErrorPackets && errorIds.has(cmd));
     };
 
-    // Only waits with explicit ids recover buffered packets: a buffered packet may
-    // belong to an earlier request.
-    if (ids.length > 0) {
+    // Only explicit waits recover buffered packets (e.g. replies to oneWay requests).
+    if (allowPending && ids.length > 0) {
       const buffered = this.takePendingPacket(ids);
 
       if (buffered !== undefined) {
