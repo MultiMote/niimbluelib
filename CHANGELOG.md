@@ -1,3 +1,8 @@
+# 0.50.1
+
+* Fix stale buffered packets resolving new requests.
+* Fix `setPrinterTime` sending an extra byte in the `PrinterConfig2` payload.
+
 # 0.50.0
 
 * **BREAKING:** Remove `instantiateClient`, `NiimbotClientType`, `Utils.isBluetoothSupported`, `Utils.isSerialSupported`, and `Utils.getAvailableTransports`. Instantiate clients directly or create own factory.
